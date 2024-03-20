@@ -1,7 +1,6 @@
 import React, { useState } from 'react';
 import { createSelector } from '@reduxjs/toolkit';
-
-import { RootState, useAppSelector } from '../../store';
+import { RootState, store, useAppSelector } from '../../store';
 
 const isActiveSelector = createSelector(
   (state: RootState) =>
@@ -23,6 +22,15 @@ const DisplayExternalLink = () => {
 
   const onLoad = () => {
     setLoaded(true);
+    try {
+      const session = store.getState().session;
+      const currentRoom = session.currentRoom;
+      console.info('DisplayExternalLink currentRoom.metadata', {
+        metadata: currentRoom.metadata,
+      });
+    } catch (err) {
+      console.error(err);
+    }
   };
 
   const render = () => {
