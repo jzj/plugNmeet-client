@@ -38,6 +38,33 @@ const DisplayExternalLinkModal = () => {
     meetingId: false,
   });
 
+  const onLoad = () => {
+    try {
+      const session = store.getState().session;
+      const currentRoomMetadata = session.currentRoom.metadata;
+      console.info('DisplayExternalLinkModal.onLoad currentRoom.metadata', {
+        metadata: currentRoomMetadata,
+      });
+      if (currentRoomMetadata) {
+        const roomFeatures = currentRoomMetadata.room_features;
+        if (roomFeatures) {
+          const link = roomFeatures.display_external_link_features?.link;
+          if (link) {
+            setLink(link);
+          } else {
+            console.info('link is not set');
+          }
+        } else {
+          console.info('roomFeatures is empty');
+        }
+      } else {
+        console.info('currentRoomMetadata is empty');
+      }
+    } catch (err) {
+      console.error(err);
+    }
+  };
+
   const closeStartModal = () => {
     dispatch(updateDisplayExternalLinkRoomModal(false));
   };
