@@ -29,7 +29,7 @@ const DisplayExternalLinkModal = () => {
   const dispatch = useAppDispatch();
   const { t } = useTranslation();
   const isActive = useAppSelector(isActiveSelector);
-  const [link, setLink] = useState<string>('');
+  const [link, setLink] = useState<string>(store.getState().session.currentRoom?.metadata?.room_features.display_external_link_features?.link || "");
   const [errorMsg, setErrorMsg] = useState<string>();
   const [extraValues, setExtraValues] = useState({
     name: false,
@@ -45,14 +45,14 @@ const DisplayExternalLinkModal = () => {
       console.info('DisplayExternalLinkModal.onLoad currentRoom.metadata', {
         metadata: currentRoomMetadata,
       });
+      if (link) {
+        console.info('link is already set');
+      }
       if (currentRoomMetadata) {
         const roomFeatures = currentRoomMetadata.room_features;
         if (roomFeatures) {
-          const link = roomFeatures.display_external_link_features?.link;
-          if (link) {
-            setLink(link);
-          } else {
-            console.info('link is not set');
+          if (!link && roomFeatures.display_external_link_features?.link) {
+            setLink(roomFeatures.display_external_link_features?.link);
           }
         } else {
           console.info('roomFeatures is empty');

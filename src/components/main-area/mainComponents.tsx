@@ -18,10 +18,15 @@ import {
 import {
   updateIsActiveChatPanel,
   updateIsActiveParticipantsPanel,
+  updateIsActiveWebcam,
 } from '../../store/slices/bottomIconsActivitySlice';
 import SpeechToTextService from '../speech-to-text-service';
 import { useCallbackRefState } from '../whiteboard/helpers/hooks/useCallbackRefState';
 import { savePageData } from '../whiteboard/helpers/utils';
+import { getDevices, getWebcamResolution } from '../../helpers/utils';
+import { IMediaDevice } from '../../store/slices/interfaces/roomSettings';
+import { addVideoDevices, updateSelectedVideoDevice } from '../../store/slices/roomSettingsSlice';
+import { createLocalVideoTrack } from 'livekit-client';
 
 interface IMainComponentsProps {
   currentConnection: IConnectLivekit;
@@ -253,6 +258,64 @@ const MainComponents = ({
     showVideoElms,
     showVerticalVideoView,
   ]);
+
+  // start auto web cam logic
+
+  const createDeviceStream = async (deviceId: string) => {
+    const resolution = getWebcamResolution();
+    const track = await createLocalVideoTrack({
+      deviceId: {
+        exact: deviceId,
+        ideal: deviceId,
+      },
+      resolution,
+    });
+    await currentConnection.room.localParticipant.publishTrack(track);
+    dispatch(updateIsActiveWebcam(true));
+    return;
+  };
+
+  const onSelectedDevice = async (deviceId: string) => {
+    await createDeviceStream(deviceId);
+    dispatch(updateSelectedVideoDevice(deviceId));
+  };
+
+  const onLoad = () => {
+    console.info("MainComponents loaded.");
+    const session = store.getState().session;
+    const room_features = session.currentRoom.metadata?.room_features;
+    console.info("room_features", room_features);
+    if (room_features?.allow_webcams) {
+      const getDeviceWebcams = async () => {
+        const mics = await getDevices('videoinput');
+        const videoDevices: Array<IMediaDevice> = mics.map((mic) => {
+          const device: IMediaDevice = {
+            id: mic.deviceId,
+            label: mic.label,
+          };
+          return device;
+        });
+        console.info(`found ${mics.length} mics`);
+        if (mics.length) {
+          console.info(`found deviceId ${mics[0].deviceId}`);
+          console.info("calling onSelectedDevice...");
+          onSelectedDevice(mics[0].deviceId);
+          console.info("onSelectedDevice called.");
+        }
+        console.info(`found ${videoDevices.length} videoDevices`);
+        if (videoDevices.length) {
+          console.info("dispatching addVideoDevices...");
+          dispatch(addVideoDevices(videoDevices));
+          console.info("addVideoDevices dispatch.");
+        }
+      };
+      getDeviceWebcams();
+    } else {
+      console.info("webcams are disabled.");
+    }
+  };
+
+  // end auto webcam logic
 
   return (
     <>

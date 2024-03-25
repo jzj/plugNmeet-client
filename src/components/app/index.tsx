@@ -8,7 +8,6 @@ import React, {
 import { useTranslation } from 'react-i18next';
 import { createSelector } from '@reduxjs/toolkit';
 import { toast } from 'react-toastify';
-import { createLocalVideoTrack } from 'livekit-client';
 import ErrorPage from '../extra-pages/Error';
 import Loading from '../extra-pages/Loading';
 import Footer from '../footer';
@@ -28,16 +27,14 @@ import useDesignCustomization from '../../helpers/hooks/useDesignCustomization';
 import useWatchWindowSize from '../../helpers/hooks/useWatchWindowSize';
 import useWatchVisibilityChange from '../../helpers/hooks/useWatchVisibilityChange';
 import WaitingRoomPage from '../waiting-room/room-page';
-import { updateIsActiveChatPanel, updateIsActiveWebcam } from '../../store/slices/bottomIconsActivitySlice';
+import { updateIsActiveChatPanel } from '../../store/slices/bottomIconsActivitySlice';
 import useThemeSettings from '../../helpers/hooks/useThemeSettings';
 import {
   VerifyTokenReq,
   VerifyTokenRes,
 } from '../../helpers/proto/plugnmeet_common_api_pb';
 import { IConnectLivekit } from '../../helpers/livekit/types';
-import { getAccessToken, getDevices, getWebcamResolution } from '../../helpers/utils';
-import { IMediaDevice } from '../../store/slices/interfaces/roomSettings';
-import { addVideoDevices, updateSelectedVideoDevice } from '../../store/slices/roomSettingsSlice';
+import { getAccessToken } from '../../helpers/utils';
 
 declare const IS_PRODUCTION: boolean;
 const waitingForApprovalSelector = createSelector(
@@ -216,94 +213,6 @@ const App = () => {
     }
     //eslint-disable-next-line
   }, [roomConnectionStatus]);
-
-  // start auto web cam logic
-
-  useEffect(() => {
-    if (!isActiveWebcam && virtualBgLocalTrack && !selectedVideoDevice) {
-      virtualBgLocalTrack.getTracks().forEach((t) => t.stop());
-    }
-    if (!isActiveWebcam && !selectedVideoDevice && deviceId) {
-      setDeviceId(undefined);
-    }
-    //eslint-disable-next-line
-  }, [selectedVideoDevice]);
-
-  const createDeviceStream = async (deviceId: string) => {
-    if (!currentConnection) {
-      console.info("currentConnection is empty");
-      return;
-    }
-    if (virtualBackground.type === 'none') {
-      const resolution = getWebcamResolution();
-      const track = await createLocalVideoTrack({
-        deviceId: {
-          exact: deviceId,
-          ideal: deviceId,
-        },
-        resolution,
-      });
-      await currentConnection.room.localParticipant.publishTrack(track);
-      dispatch(updateIsActiveWebcam(true));
-    } else {
-      const constraints: MediaStreamConstraints = {
-        video: {
-          // width: { min: 160, ideal: 320 },
-          // height: { min: 90, ideal: 180 },
-          deviceId: {
-            exact: deviceId,
-            ideal: deviceId,
-          },
-        },
-      };
-      const mediaStream =
-        await navigator.mediaDevices.getUserMedia(constraints);
-      setVirtualBgLocalTrack(mediaStream);
-    }
-    return;
-  };
-
-  const onSelectedDevice = async (deviceId: string) => {
-    setDeviceId(deviceId);
-    await createDeviceStream(deviceId);
-    dispatch(updateSelectedVideoDevice(deviceId));
-  };
-
-  useEffect(() => {
-    if (roomConnectionStatus === 'connected') {
-      console.info("room is connected.");
-      const session = store.getState().session;
-      const room_features = session.currentRoom.metadata?.room_features;
-      console.info("room_features", room_features);
-      if (room_features?.allow_webcams) {
-        const getDeviceWebcams = async () => {
-          const mics = await getDevices('videoinput');
-          const videoDevices: Array<IMediaDevice> = mics.map((mic) => {
-            const device: IMediaDevice = {
-              id: mic.deviceId,
-              label: mic.label,
-            };
-            return device;
-          });
-          console.info(`found ${mics.length} mics`);
-          if (mics.length) {
-            console.info(`found deviceId ${mics[0].deviceId}`);
-            onSelectedDevice(mics[0].deviceId);
-          }
-          console.info(`found ${videoDevices.length} videoDevices`);
-          if (videoDevices.length) {
-            dispatch(addVideoDevices(videoDevices));
-          }
-        };
-        getDeviceWebcams();
-      } else {
-        console.info("webcams are disabled.");
-      }
-    }
-    //eslint-disable-next-line
-  }, [roomConnectionStatus]);
-
-  // end auto webcam logic
 
   const renderMainApp = useCallback(() => {
     if (currentConnection) {
