@@ -280,40 +280,42 @@ const MainComponents = ({
     dispatch(updateSelectedVideoDevice(deviceId));
   };
 
-  const onLoad = () => {
+  useEffect(() => {
     console.info("MainComponents loaded.");
     const session = store.getState().session;
     const room_features = session.currentRoom.metadata?.room_features;
     console.info("room_features", room_features);
     if (room_features?.allow_webcams) {
-      const getDeviceWebcams = async () => {
-        const mics = await getDevices('videoinput');
-        const videoDevices: Array<IMediaDevice> = mics.map((mic) => {
-          const device: IMediaDevice = {
-            id: mic.deviceId,
-            label: mic.label,
-          };
-          return device;
-        });
-        console.info(`found ${mics.length} mics`);
-        if (mics.length) {
-          console.info(`found deviceId ${mics[0].deviceId}`);
-          console.info("calling onSelectedDevice...");
-          onSelectedDevice(mics[0].deviceId);
-          console.info("onSelectedDevice called.");
-        }
-        console.info(`found ${videoDevices.length} videoDevices`);
-        if (videoDevices.length) {
-          console.info("dispatching addVideoDevices...");
-          dispatch(addVideoDevices(videoDevices));
-          console.info("addVideoDevices dispatch.");
-        }
-      };
-      getDeviceWebcams();
+      setTimeout(async () => {
+        const getDeviceWebcams = async () => {
+          const mics = await getDevices('videoinput');
+          const videoDevices: Array<IMediaDevice> = mics.map((mic) => {
+            const device: IMediaDevice = {
+              id: mic.deviceId,
+              label: mic.label,
+            };
+            return device;
+          });
+          console.info(`found ${mics.length} mics`);
+          if (mics.length) {
+            console.info(`found deviceId ${mics[0].deviceId}`);
+            console.info("calling onSelectedDevice...");
+            onSelectedDevice(mics[0].deviceId);
+            console.info("onSelectedDevice called.");
+          }
+          console.info(`found ${videoDevices.length} videoDevices`);
+          if (videoDevices.length) {
+            console.info("dispatching addVideoDevices...");
+            dispatch(addVideoDevices(videoDevices));
+            console.info("addVideoDevices dispatch.");
+          }
+        };
+        getDeviceWebcams();
+      }, 500);
     } else {
       console.info("webcams are disabled.");
     }
-  };
+  }, [dispatch]);
 
   // end auto webcam logic
 
