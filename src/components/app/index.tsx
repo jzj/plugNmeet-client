@@ -27,7 +27,7 @@ import useDesignCustomization from '../../helpers/hooks/useDesignCustomization';
 import useWatchWindowSize from '../../helpers/hooks/useWatchWindowSize';
 import useWatchVisibilityChange from '../../helpers/hooks/useWatchVisibilityChange';
 import WaitingRoomPage from '../waiting-room/room-page';
-import { updateIsActiveChatPanel } from '../../store/slices/bottomIconsActivitySlice';
+import { updateIsActiveChatPanel, updateShowMicrophoneModal } from '../../store/slices/bottomIconsActivitySlice';
 import useThemeSettings from '../../helpers/hooks/useThemeSettings';
 import {
   VerifyTokenReq,
@@ -256,6 +256,7 @@ const App = () => {
       return renderMainApp();
     } else if (roomConnectionStatus === 'ready') {
       // return <StartupJoinModal onCloseModal={onCloseStartupModal} />;
+      dispatch(updateShowMicrophoneModal(true));
       return null;
     } else {
       return null;
