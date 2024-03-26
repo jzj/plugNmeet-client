@@ -255,7 +255,8 @@ const App = () => {
       }
       return renderMainApp();
     } else if (roomConnectionStatus === 'ready') {
-      return <StartupJoinModal onCloseModal={onCloseStartupModal} />;
+      // return <StartupJoinModal onCloseModal={onCloseStartupModal} />;
+      return null;
     } else {
       return null;
     }
