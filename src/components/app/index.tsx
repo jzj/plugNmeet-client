@@ -16,8 +16,7 @@ import MainArea from '../main-area';
 
 import sendAPIRequest from '../../helpers/api/plugNmeetAPI';
 import { RootState, store, useAppDispatch, useAppSelector } from '../../store';
-import { addServerVersion, addToken } from '../../store/slices/sessionSlice';
-import StartupJoinModal from './joinModal';
+import { addServerVersion, addToken, toggleStartup } from '../../store/slices/sessionSlice';
 import useLivekitConnect, {
   LivekitInfo,
 } from '../../helpers/livekit/hooks/useLivekitConnect';
@@ -27,7 +26,7 @@ import useDesignCustomization from '../../helpers/hooks/useDesignCustomization';
 import useWatchWindowSize from '../../helpers/hooks/useWatchWindowSize';
 import useWatchVisibilityChange from '../../helpers/hooks/useWatchVisibilityChange';
 import WaitingRoomPage from '../waiting-room/room-page';
-import { updateIsActiveChatPanel, updateShowMicrophoneModal } from '../../store/slices/bottomIconsActivitySlice';
+import { updateIsActiveChatPanel } from '../../store/slices/bottomIconsActivitySlice';
 import useThemeSettings from '../../helpers/hooks/useThemeSettings';
 import {
   VerifyTokenReq,
@@ -255,8 +254,8 @@ const App = () => {
       }
       return renderMainApp();
     } else if (roomConnectionStatus === 'ready') {
-      // return <StartupJoinModal onCloseModal={onCloseStartupModal} />;
-      dispatch(updateShowMicrophoneModal(true));
+      dispatch(toggleStartup(false));
+      onCloseStartupModal();
       return null;
     } else {
       return null;
