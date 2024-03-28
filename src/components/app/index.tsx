@@ -176,6 +176,9 @@ const App = () => {
       roomConnectionStatus === 'checking'
     ) {
       setLoading(true);
+    } else if (roomConnectionStatus === 'ready') {
+      dispatch(toggleStartup(false));
+      onCloseStartupModal();
     } else if (roomConnectionStatus === 're-connecting') {
       //eslint-disable-next-line
       // @ts-ignore
@@ -253,10 +256,6 @@ const App = () => {
         return <WaitingRoomPage />;
       }
       return renderMainApp();
-    } else if (roomConnectionStatus === 'ready') {
-      dispatch(toggleStartup(false));
-      onCloseStartupModal();
-      return null;
     } else {
       return null;
     }

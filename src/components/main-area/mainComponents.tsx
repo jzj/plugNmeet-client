@@ -16,6 +16,7 @@ import {
   IConnectLivekit,
 } from '../../helpers/livekit/types';
 import {
+  updateDisplayExternalLinkRoomModal,
   updateIsActiveChatPanel,
   updateIsActiveMicrophone,
   updateIsActiveParticipantsPanel,
@@ -24,8 +25,10 @@ import {
 import SpeechToTextService from '../speech-to-text-service';
 import { useCallbackRefState } from '../whiteboard/helpers/hooks/useCallbackRefState';
 import { savePageData } from '../whiteboard/helpers/utils';
-import { getAudioPreset } from '../../helpers/utils';
-import { Track, createLocalTracks } from 'livekit-client';
+import { getAudioPreset, getDevices, getWebcamResolution } from '../../helpers/utils';
+import { ConnectionState, Track, createLocalAudioTrack, createLocalTracks, createLocalVideoTrack } from 'livekit-client';
+import { addAudioDevices, addVideoDevices, updateSelectedAudioDevice, updateSelectedVideoDevice } from '../../store/slices/roomSettingsSlice';
+import { IMediaDevice } from '../../store/slices/interfaces/roomSettings';
 
 interface IMainComponentsProps {
   currentConnection: IConnectLivekit;
@@ -54,6 +57,11 @@ const isActiveSharedNotepadSelector = createSelector(
   (shared_note_pad_features) => shared_note_pad_features?.is_active,
 );
 
+const virtualBackgroundSelector = createSelector(
+  (state: RootState) => state.bottomIconsActivity,
+  (bottomIconsActivity) => bottomIconsActivity.virtualBackground,
+);
+
 const MainComponents = ({
   currentConnection,
   isActiveWhiteboard,
@@ -67,6 +75,7 @@ const MainComponents = ({
   const activateWebcamsView = useAppSelector(activateWebcamsViewSelector);
   const activateSpeechService = useAppSelector(activateSpeechServiceSelector);
   const isActiveSharedNotepad = useAppSelector(isActiveSharedNotepadSelector);
+  const virtualBackground = useAppSelector(virtualBackgroundSelector);
 
   const [showVerticalVideoView, setShowVerticalVideoView] =
     useState<boolean>(false);
@@ -74,6 +83,7 @@ const MainComponents = ({
   const [showVideoElms, setShowVideoElms] = useState<boolean>(false);
   const [isActiveScreenShare, setIsActiveScreenShare] =
     useState<boolean>(false);
+  const [virtualBgLocalTrack, setVirtualBgLocalTrack] = useState<MediaStream>();
   const [excalidrawAPI, excalidrawRefCallback] =
     useCallbackRefState<ExcalidrawImperativeAPI>();
 
@@ -260,36 +270,161 @@ const MainComponents = ({
 
   // start auto web cam logic
 
+  const createVideoDeviceStream = async (deviceId: string) => {
+    if (virtualBackground.type === 'none') {
+      const resolution = getWebcamResolution();
+      const track = await createLocalVideoTrack({
+        deviceId: {
+          exact: deviceId,
+          ideal: deviceId,
+        },
+        resolution,
+      });
+      await currentConnection.room.localParticipant.publishTrack(track);
+      dispatch(updateIsActiveWebcam(true));
+    } else {
+      const constraints: MediaStreamConstraints = {
+        video: {
+          // width: { min: 160, ideal: 320 },
+          // height: { min: 90, ideal: 180 },
+          deviceId: {
+            exact: deviceId,
+            ideal: deviceId,
+          },
+        },
+      };
+      const mediaStream =
+        await navigator.mediaDevices.getUserMedia(constraints);
+      setVirtualBgLocalTrack(mediaStream);
+    }
+    return;
+  };
+
+  const shouldShowWebcam = () => {
+    const session = store.getState().session;
+    const room_features = session.currentRoom.metadata?.room_features;
+    const currentUser = session.currentUser;
+    if (!room_features?.allow_webcams) {
+      return false;
+    } else if (
+      room_features?.admin_only_webcams &&
+      !currentUser?.metadata?.is_admin
+    ) {
+      return false;
+    }
+    return true;
+  };
+
   useEffect(() => {
-    console.info("MainComponents. Creating default video and audio tracks...");
-    createLocalTracks({
-      audio: true,
-      video: true,
-    }).then(
-      async (localTracks) => {
-        for (let i = 0; i < localTracks.length; i++) {
-          const track = localTracks[i];
-          if (track.kind === Track.Kind.Audio) {
-            console.info("MainComponents. Creating default audio track...");
-            await currentConnection.room.localParticipant.publishTrack(track, {
-              audioPreset: getAudioPreset(),
-            });
-            console.info("MainComponents. Created default audio track.");
-            dispatch(updateIsActiveMicrophone(true));
-          } else if (track.kind === Track.Kind.Video) {
-            console.info("MainComponents. Creating default video track...");
-            await currentConnection.room.localParticipant.publishTrack(track, {
-              source: Track.Source.Camera,
-              name: 'canvas',
-            });
-            console.info("MainComponents. Created default video track.");
-            dispatch(updateIsActiveWebcam(true));
+    if (
+      currentConnection
+      && currentConnection.room.state === ConnectionState.Connected
+      && !isRecorder
+    ) {
+      console.info("MainComponents. Creating default video and audio tracks...");
+      const getDeviceMics = async (): Promise<IMediaDevice[]> => {
+        const mics = await getDevices('audioinput');
+        const audioDevices: Array<IMediaDevice> = mics.map((mic) => {
+          const device: IMediaDevice = {
+            id: mic.deviceId,
+            label: mic.label,
+          };
+          return device;
+        });
+        return audioDevices;
+      };
+
+      const timeout = setTimeout(() => {
+        console.info("MainComponents. setTimeout called.");
+        getDeviceMics().then(
+          (deviceMics) => {
+            console.info(`MainComponents.getDeviceMics found ${deviceMics.length} audioDevices`);
+            if (deviceMics.length) {
+              dispatch(addAudioDevices(deviceMics));
+              createLocalTracks({
+                audio: {
+                  deviceId: deviceMics[0].id,
+                },
+                video: false,
+              }).then(
+                async (localTracks) => {
+                  for (let i = 0; i < localTracks.length; i++) {
+                    const track = localTracks[i];
+                    if (track.kind === Track.Kind.Audio) {
+                      console.info("MainComponents. Creating default audio track...");
+                      await currentConnection.room.localParticipant.publishTrack(
+                        track,
+                        {
+                          audioPreset: getAudioPreset(),
+                        }
+                      ).then(
+                        async (localTrackPublication) => {
+                          console.info("MainComponents. Created default audio track.");
+                          dispatch(updateIsActiveMicrophone(true));
+                          console.info(`MainComponents. deviceId. ${deviceMics[0].id}`);
+                          dispatch(updateSelectedAudioDevice(deviceMics[0].id));
+                          console.info("MainComponents. Calling switchActiveDevice audioinput.");
+                          await currentConnection.room.switchActiveDevice('audioinput', deviceMics[0].id);
+                        }
+                      ).catch(
+                        (err) => {
+                          console.error(err);
+                        }
+                      );
+                    }
+                  }
+
+                  if (shouldShowWebcam()) {
+                    const getDeviceWebcams = async () => {
+                      const mics = await getDevices('videoinput');
+                      console.info(`MainComponents.getDeviceWebcams found ${mics.length} mics`);
+                      const videoDevices: Array<IMediaDevice> = mics.map((mic) => {
+                        const device: IMediaDevice = {
+                          id: mic.deviceId,
+                          label: mic.label,
+                        };
+                        console.info("MainComponents device", device);
+                        return device;
+                      });
+                      // setSelectWebcam(mics[0].deviceId);
+                      console.info(`MainComponents.getDeviceWebcams found ${videoDevices.length} videoDevices`);
+                      return videoDevices;
+                    };
+                    const webCams = await getDeviceWebcams();
+                    if (webCams.length) {
+                      dispatch(addVideoDevices(webCams));
+                      const defaultWebCam = webCams[0];
+                      await createVideoDeviceStream(defaultWebCam.id).then(
+                        async () => {
+                          dispatch(updateSelectedVideoDevice(defaultWebCam.id));
+                          console.info("MainComponents. Calling switchActiveDevice videoinput.");
+                          await currentConnection.room.switchActiveDevice('videoinput', defaultWebCam.id);
+                        }
+                      ).catch(
+                        (err) => {
+                          console.error(err);
+                        }
+                      );
+                    }
+                  }
+                  console.info("MainComponents. Created default video and audio tracks.");
+                  if (false && store.getState().session.currentUser?.metadata?.is_admin) {
+                    dispatch(updateDisplayExternalLinkRoomModal(true));
+                  }
+                }
+              );
+            }
           }
+        )
+      }, 1000);
+
+      return () => {
+        if (timeout) {
+          clearTimeout(timeout);
         }
-        console.info("MainComponents. Created default video and audio tracks.");
-      }
-    );
-  }, [dispatch]);
+      };
+    }
+  }, [dispatch, currentConnection]);
 
   // end auto webcam logic
 
