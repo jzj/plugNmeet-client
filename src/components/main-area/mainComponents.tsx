@@ -408,8 +408,12 @@ const MainComponents = ({
                     }
                   }
                   console.info("MainComponents. Created default video and audio tracks.");
-                  if (false && store.getState().session.currentUser?.metadata?.is_admin) {
-                    dispatch(updateDisplayExternalLinkRoomModal(true));
+                  if (store.getState().session.currentUser?.metadata?.is_admin) {
+                    if (
+                      store.getState().session.currentRoom.metadata?.room_features.display_external_link_features?.link
+                    ) {
+                      dispatch(updateDisplayExternalLinkRoomModal(true));
+                    }
                   }
                 }
               );
