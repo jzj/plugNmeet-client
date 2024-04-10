@@ -368,6 +368,7 @@ const MainComponents = ({
                         }
                       ).catch(
                         (err) => {
+                          console.warn("MainComponents publishTrack error");
                           console.error(err);
                         }
                       );
@@ -402,6 +403,7 @@ const MainComponents = ({
                         }
                       ).catch(
                         (err) => {
+                          console.warn("MainComponents createVideoDeviceStream error");
                           console.error(err);
                         }
                       );
@@ -416,8 +418,18 @@ const MainComponents = ({
                     }
                   }
                 }
+              ).catch(
+                (err) => {
+                  console.warn("MainComponents createLocalTracks error");
+                  console.error(err);
+                }
               );
             }
+          }
+        ).catch(
+          (err) => {
+            console.warn("MainComponents getDeviceMics error");
+            console.error(err);
           }
         )
       }, 1000);
